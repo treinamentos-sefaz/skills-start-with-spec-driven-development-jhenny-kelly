@@ -10,22 +10,36 @@ const location = {
   admin1: "São Paulo",
 };
 
+const forecastResponse = {
+  current: {
+    temperature_2m: 24,
+    apparent_temperature: 25,
+    weather_code: 1,
+    wind_speed_10m: 10,
+    relative_humidity_2m: 62,
+  },
+  daily: {
+    time: [
+      "2026-12-02",
+      "2026-12-03",
+      "2026-12-04",
+      "2026-12-05",
+      "2026-12-06",
+      "2026-12-07",
+      "2026-12-08",
+    ],
+    temperature_2m_max: [30, 31, 29, 28, 27, 26, 25],
+    temperature_2m_min: [20, 19, 18, 17, 16, 15, 14],
+    weather_code: [0, 3, 51, 61, 63, 80, 95],
+  },
+};
+
 test.beforeEach(async ({ page }) => {
   await page.route("**/v1/search?**", (route) =>
     route.fulfill({ json: { results: [location] } }),
   );
   await page.route("**/v1/forecast?**", (route) =>
-    route.fulfill({
-      json: {
-        current: {
-          temperature_2m: 24,
-          apparent_temperature: 25,
-          weather_code: 1,
-          wind_speed_10m: 10,
-          relative_humidity_2m: 62,
-        },
-      },
-    }),
+    route.fulfill({ json: forecastResponse }),
   );
   await page.goto("/");
 });
@@ -51,6 +65,13 @@ test("baseline: busca uma cidade e apresenta o clima atual", async ({
   await expect(card).toContainText("Principalmente limpo");
   await expect(card).toContainText("Vento: 10 km/h");
   await expect(card).toContainText("Umidade: 62%");
+
+  const forecast = page.getByRole("region", {
+    name: "Previsão de 7 dias para São Paulo",
+  });
+  await expect(forecast.getByRole("listitem")).toHaveCount(7);
+  await expect(forecast).toContainText("30°C / 20°C");
+  await expect(forecast).toContainText("Tempestade");
 });
 
 test("CA1.4: apresenta erro quando a busca de cidades falha", async ({
@@ -79,17 +100,7 @@ test("CA2.5: apresenta loading enquanto consulta o clima", async ({ page }) => {
   });
   await page.route("**/v1/forecast?**", async (route) => {
     await forecastRelease;
-    await route.fulfill({
-      json: {
-        current: {
-          temperature_2m: 24,
-          apparent_temperature: 25,
-          weather_code: 1,
-          wind_speed_10m: 10,
-          relative_humidity_2m: 62,
-        },
-      },
-    });
+    await route.fulfill({ json: forecastResponse });
   });
 
   const selection = searchAndSelectCity(page);
